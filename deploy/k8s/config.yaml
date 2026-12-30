@@ -1,0 +1,17 @@
+# Create the secret separately (External Secrets, Sealed Secrets or kubectl), with keys
+# REDIS_URL, QDRANT_API_KEY, POSTGRES_DSN, ANTHROPIC_API_KEY and API_KEYS. Do not commit it.
+# Run `python -m rag.setup` once as a Job after Kafka Connect and Qdrant are up.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-config
+data:
+  QDRANT_URL: http://qdrant.qdrant.svc.cluster.local:6333
+  KAFKA_BOOTSTRAP: kafka.kafka.svc.cluster.local:9092
+  KAFKA_PARTITIONS: "48"
+  KAFKA_REPLICATION: "3"
+  CONNECT_URL: http://kafka-connect.kafka.svc.cluster.local:8083
+  QDRANT_SHARDS: "6"
+  QDRANT_REPLICAS: "2"
+  GENERATOR: claude
+  CLAUDE_MODEL: claude-opus-5-6

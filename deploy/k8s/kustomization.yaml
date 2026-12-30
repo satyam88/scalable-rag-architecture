@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rag
+resources: [namespace.yaml, config.yaml, api.yaml, worker.yaml]
+images:
+  - name: scalable-rag-lab
+    newName: ghcr.io/OWNER/scalable-rag-lab  # change to your registry
+    newTag: "0.1.0"

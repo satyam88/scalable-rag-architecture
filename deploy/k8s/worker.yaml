@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-worker
+spec:
+  selector:
+    matchLabels: {app: rag-worker}
+  template:
+    metadata:
+      labels: {app: rag-worker}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: scalable-rag-lab
+          command: [python, -m, rag.worker]
+          envFrom:
+            - configMapRef: {name: rag-config}
+            - secretRef: {name: rag-secrets}
+          resources:
+            requests: {cpu: "2", memory: 1Gi}
+            limits: {memory: 3Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+# Needs KEDA. Adds workers when Kafka lag grows and goes to zero when the topic is drained.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: rag-worker
+spec:
+  scaleTargetRef: {name: rag-worker}
+  minReplicaCount: 0
+  maxReplicaCount: 48  # never useful above the partition count
+  cooldownPeriod: 300
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka.kafka.svc.cluster.local:9092
+        consumerGroup: ingest-rag_chunks_v1
+        topic: rag.public.documents
+        lagThreshold: "500"  # target change events per worker
+        offsetResetPolicy: earliest

@@ -1,0 +1,137 @@
+# Lab only: one node of everything, no TLS, demo passwords. Only the API and the Qdrant
+# dashboard are published, and only on localhost.
+name: scalable-rag-lab
+
+x-app: &app
+  image: scalable-rag-lab:local
+  environment: &env
+    POSTGRES_DSN: postgresql://rag:lab-only@postgres:5432/rag
+    KAFKA_BOOTSTRAP: kafka:9092
+    CONNECT_URL: http://connect:8083
+    REDIS_URL: redis://redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    COLLECTION: ${COLLECTION:-rag_chunks_v1}  # the collection workers write to
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment: {POSTGRES_USER: rag, POSTGRES_PASSWORD: lab-only, POSTGRES_DB: rag}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rag"]
+      interval: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.3.2
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    volumes: ["kafka:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  connect:
+    image: quay.io/debezium/connect:3.8.0.Final
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: connect
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      HEAP_OPTS: -Xms256m -Xmx768m
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: PG_.*
+      PG_HOST: postgres
+      PG_USER: rag
+      PG_PASSWORD: lab-only
+      PG_DATABASE: rag
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors >/dev/null"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: ["qdrant:/qdrant/storage"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+      interval: 3s
+      retries: 20
+
+  # Runs once: topics, collections and the Debezium connector.
+  setup:
+    <<: *app
+    build: .
+    command: ["python", "-m", "rag.setup"]
+    depends_on:
+      connect: {condition: service_healthy}
+      qdrant: {condition: service_healthy}
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "rag.worker"]
+    environment:
+      <<: *env
+      OMP_NUM_THREADS: "4"
+    restart: unless-stopped
+    stop_grace_period: 60s
+    depends_on: &ready
+      setup: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      <<: *env
+      GENERATOR: ${GENERATOR:-extractive}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-6}
+    depends_on: *ready
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
+  # One-off commands: docker compose run --rm tools python -m rag.admin status
+  tools:
+    <<: *app
+    profiles: [tools]
+    user: "${UID:-10001}"
+    volumes: ["./data:/app/data"]
+    command: ["python", "-m", "rag.admin", "status"]
+
+volumes:
+  postgres:
+  kafka:
+  qdrant:
