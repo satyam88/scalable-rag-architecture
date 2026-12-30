@@ -46,7 +46,10 @@ make wait      # wait until every document is searchable (about 3 minutes)
 make eval      # measure retrieval quality and check access control
 ```
 
-Ask a question:
+Open <http://localhost:8000> to ask questions in the browser. Choose which user to ask as, and
+see the answer, its citations, cache hits and the time each stage took.
+
+Or use the API directly:
 
 ```bash
 curl -s localhost:8000/query -H 'X-API-Key: lab-key-acme' -H 'Content-Type: application/json' \
@@ -56,6 +59,43 @@ curl -s localhost:8000/query -H 'X-API-Key: lab-key-acme' -H 'Content-Type: appl
 By default the API returns the best matching passage. For answers written by Claude, copy
 `.env.example` to `.env`, set `GENERATOR=claude` and `ANTHROPIC_API_KEY`, then run `make up`.
 API usage is billed to your account.
+
+## Models and text splitting
+
+Everything here is set in [`rag/config.py`](rag/config.py) and can be changed with environment
+variables.
+
+| Step | What is used | Setting |
+|---|---|---|
+| Text splitting | No AI model. Split at headings first, then cut long sections into token windows | `rag/chunking.py` |
+| Chunk size | Up to 256 tokens | `CHUNK_TOKENS` |
+| Chunk overlap | 40 tokens, about 16% | `CHUNK_OVERLAP` |
+| Token counting | The embedding model's own tokenizer | follows `DENSE_MODEL` |
+| Embedding | `BAAI/bge-small-en-v1.5`, 384 dimensions, English | `DENSE_MODEL`, `DENSE_DIM` |
+| Keyword search | `Qdrant/bm25` | `SPARSE_MODEL` |
+| Reranking | `Xenova/ms-marco-MiniLM-L-6-v2`, picks 5 of 30 passages | `RERANK_MODEL` |
+| Answer (optional) | `claude-opus-5-6` | `CLAUDE_MODEL` |
+
+- The overlap applies only when a section is longer than 256 tokens. Two sections never overlap.
+- The document title and section heading are added in front of each chunk before embedding.
+- After changing the embedding model or the chunk settings, every document must be
+  [re-indexed](docs/LAB.md#10-re-index-without-downtime). A model change also needs an image
+  rebuild, because the models are stored in the image.
+
+## Who can see which document
+
+Each document has a tenant and a list of allowed roles in Postgres. The filter runs inside the
+search, so a restricted document never reaches the answer, the citations or the source list. The
+caches are separate for each tenant and set of roles.
+
+To make a document admin-only:
+
+```bash
+docker compose exec postgres psql -U rag -c "UPDATE documents SET allowed_roles = '{admin}' WHERE doc_id = 'acme/svc-000123'"
+```
+
+The change reaches search through CDC, usually within a few seconds. More in
+[Access control](docs/ARCHITECTURE.md#7-access-control).
 
 ## Measured results
 
@@ -78,7 +118,7 @@ documents. The sizing in the architecture document is a calculation, not a test 
 
 | Path | Content |
 |---|---|
-| `rag/` | The application: setup, worker, pipeline, caches, API, admin commands |
+| `rag/` | The application: setup, worker, pipeline, caches, API, admin commands, web page |
 | `lab/` | Corpus generator, evaluation, CDC drill, load test, benchmark, sizing |
 | `tests/` | Unit tests (no services needed) and integration tests |
 | `deploy/k8s/` | Example Kubernetes manifests with HPA and KEDA. Schema-checked, not deployed |

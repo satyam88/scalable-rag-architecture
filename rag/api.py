@@ -1,9 +1,11 @@
 """Stateless query API. Scale it horizontally behind a load balancer."""
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
@@ -20,7 +22,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Scalable RAG lab", lifespan=lifespan)
+app = FastAPI(title="Scalable RAG", lifespan=lifespan)
 
 
 class Query(BaseModel):
@@ -33,6 +35,12 @@ def caller(x_api_key: Annotated[str, Header()]) -> tuple[str, tuple[str, ...]]:
     if not identity:
         raise HTTPException(401, "invalid API key")
     return identity
+
+
+@app.get("/", include_in_schema=False)
+def ui() -> FileResponse:
+    """The page holds no data. It calls /query with a key, like any other client."""
+    return FileResponse(Path(__file__).with_name("ui.html"))
 
 
 @app.post("/query")

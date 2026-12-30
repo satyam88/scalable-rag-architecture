@@ -42,6 +42,11 @@ chunk **text** is stored next to the vector.
 
 ## 3. Ask questions
 
+Open <http://localhost:8000> and run the five examples from left to right. The last two ask the
+same question as staff and as admin: only admin gets an answer.
+
+The page calls the same API you can use from a terminal:
+
 ```bash
 curl -s localhost:8000/query -H 'X-API-Key: lab-key-acme' -H 'Content-Type: application/json' \
   -d '{"question": "How long are database backups retained for maple-catalog?"}' | python3 -m json.tool

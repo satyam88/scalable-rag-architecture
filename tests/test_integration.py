@@ -62,3 +62,8 @@ def test_unrelated_question_is_not_answered():
 
 def test_bad_key_is_rejected():
     assert ask("nobody", "What is this?").status_code == 401
+
+
+def test_web_page_is_served():
+    page = httpx.get(URL)
+    assert page.status_code == 200 and "<title>RAG search</title>" in page.text
