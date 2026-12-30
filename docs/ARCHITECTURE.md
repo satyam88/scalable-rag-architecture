@@ -66,10 +66,11 @@ send only its location.
 
 ### Worker steps
 
-1. **Split** at headings, so a chunk does not mix topics.
+1. **Split** at headings with LangChain `MarkdownHeaderTextSplitter`, so a chunk does not mix topics.
 2. **Tokenize** with the embedding model's own tokenizer. Models silently cut off text beyond
    their limit, and that limit is counted in their tokens, not in words.
-3. **Chunk** long sections into windows of 256 tokens that overlap by 40.
+3. **Chunk** long sections with LangChain `RecursiveCharacterTextSplitter`: up to 256 tokens, up to
+   40 of them overlapping, cut at a paragraph, line, sentence or word.
 4. **Embed** the chunk with its document title and heading in front. "Kept for 30 days" means
    nothing without knowing what is kept.
 5. **Write** the new version, **then delete** the old one, **then commit** the Kafka offset.

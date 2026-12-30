@@ -54,14 +54,14 @@ class Worker:
 
     def index(self, changes: list[dict]) -> None:
         """Embedding many chunks per call is the main throughput lever, hence batches."""
-        from rag.models import embed_passages, token_spans  # lazy: unit tests need no models
+        from rag.models import count_tokens, embed_passages  # lazy: unit tests need no models
 
         latest = {change["doc_id"]: change for change in changes}  # later events win
         prepared = []
         for change in latest.values():
             if not change["deleted"]:
                 chunks = chunk_document(
-                    change["body"], config.CHUNK_TOKENS, config.CHUNK_OVERLAP, token_spans)
+                    change["body"], config.CHUNK_TOKENS, config.CHUNK_OVERLAP, count_tokens)
                 prepared += [(change, chunk) for chunk in chunks]
         if prepared:
             dense, sparse = embed_passages(

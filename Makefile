@@ -1,6 +1,7 @@
 DOCS ?= 2000
 WORKERS ?= 2
 VECTORS ?= 100000
+TO ?= rag_chunks_v2
 export UID := $(shell id -u)
 TOOLS = docker compose run --rm --no-deps tools python -m
 
@@ -16,13 +17,14 @@ cdc:         ; $(TOOLS) lab.cdc_drill
 load:        ; $(TOOLS) lab.loadtest --url http://api:8000
 bench:       ; $(TOOLS) lab.vector_bench --vectors $(VECTORS)
 size:        ; $(TOOLS) lab.sizing
-# Build rag_chunks_v2 from the Kafka topic while v1 keeps serving, then switch.
+# Build a new collection from the Kafka topic while the live one keeps serving, then switch.
+# For the next one: make reindex TO=rag_chunks_v3
 reindex:
-	$(TOOLS) rag.admin create rag_chunks_v2
-	docker compose run -d --no-deps --name rag-reindex -e COLLECTION=rag_chunks_v2 worker
-	$(TOOLS) rag.admin wait --collection rag_chunks_v2
-	$(TOOLS) rag.admin switch rag_chunks_v2
-	@echo "v2 is live. rag-reindex must keep running: it keeps v2 fresh. See docs/GUIDE.md."
+	$(TOOLS) rag.admin create $(TO)
+	docker compose run -d --no-deps --name rag-reindex -e COLLECTION=$(TO) worker
+	$(TOOLS) rag.admin wait --collection $(TO)
+	$(TOOLS) rag.admin switch $(TO)
+	@echo "$(TO) is live. rag-reindex must keep running: it keeps $(TO) fresh. See docs/GUIDE.md."
 test:        ; ruff check . && pytest -m "not integration"
 integration: ; pytest tests/test_integration.py
 k8s-check:

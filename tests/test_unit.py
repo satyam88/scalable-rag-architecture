@@ -7,7 +7,7 @@ import pytest
 from lab.corpus import make_document
 from lab.sizing import size
 from rag import generate, pipeline, setup, store, worker
-from rag.chunking import chunk_document
+from rag.chunking import Chunk, chunk_document
 from rag.semantic_cache import identifiers
 
 
@@ -17,6 +17,19 @@ def test_chunks_follow_headings_and_overlap():
     assert [c.section for c in chunks] == ["A", "A", "A", "B"]
     assert chunks[0].text.split()[-2:] == chunks[1].text.split()[:2]
     assert {w for c in chunks for w in c.text.split()} == {f"w{i}" for i in range(25)} | {"short"}
+
+
+def test_long_sections_break_at_sentences_and_overlap():
+    text = "# A\nOne two three four. Five six seven. Eight nine ten eleven twelve."
+    assert [c.text for c in chunk_document(text, max_tokens=10, overlap=3)] == [
+        "One two three four. Five six seven.",
+        "Five six seven. Eight nine ten eleven twelve.",
+    ]
+
+
+def test_chunks_keep_code_and_nested_lists_intact():
+    body = "Intro.\n\n- a\n  - nested\n\n```yaml\n# not a heading\nkey:\n  child: 1\n```"
+    assert chunk_document(f"# T\n## Setup\n{body}") == [Chunk(0, "Setup", body)]
 
 
 def test_chunking_edge_cases():

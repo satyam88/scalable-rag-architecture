@@ -33,8 +33,8 @@ def _tokenizer() -> Tokenizer:
     return tokenizer
 
 
-def token_spans(text: str) -> list[tuple[int, int]]:
-    return _tokenizer().encode(text, add_special_tokens=False).offsets
+def count_tokens(text: str) -> int:
+    return len(_tokenizer().encode(text, add_special_tokens=False).ids)
 
 
 def _to_sparse(embedding) -> SparseVector:

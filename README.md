@@ -67,16 +67,22 @@ variables.
 
 | Step | What is used | Setting |
 |---|---|---|
-| Text splitting | No AI model. Split at headings first, then cut long sections into token windows | `rag/chunking.py` |
+| Text splitting, step 1 | LangChain `MarkdownHeaderTextSplitter`: split at headings | `rag/chunking.py` |
+| Text splitting, step 2 | LangChain `RecursiveCharacterTextSplitter`: cut long sections at a paragraph, line, sentence or word | `rag/chunking.py` |
 | Chunk size | Up to 256 tokens | `CHUNK_TOKENS` |
-| Chunk overlap | 40 tokens, about 16% | `CHUNK_OVERLAP` |
+| Chunk overlap | Up to 40 tokens, about 16% | `CHUNK_OVERLAP` |
 | Token counting | The embedding model's own tokenizer | follows `DENSE_MODEL` |
 | Embedding | `BAAI/bge-small-en-v1.5`, 384 dimensions, English | `DENSE_MODEL`, `DENSE_DIM` |
 | Keyword search | `Qdrant/bm25` | `SPARSE_MODEL` |
 | Reranking | `Xenova/ms-marco-MiniLM-L-6-v2`, picks 5 of 30 passages | `RERANK_MODEL` |
 | Answer (optional) | `claude-opus-5-6` | `CLAUDE_MODEL` |
 
-- The overlap applies only when a section is longer than 256 tokens. Two sections never overlap.
+- Text splitting uses no AI model.
+- The overlap applies only when a section is longer than 256 tokens. It repeats whole sentences or
+  lines, so it is smaller than 40 tokens, or absent, when the last one is longer than that. Two
+  sections never overlap.
+- `MarkdownHeaderTextSplitter` removes indentation and blank lines by default. The code protects
+  them, so code, YAML and nested lists stay intact in citations.
 - The document title and section heading are added in front of each chunk before embedding.
 - After changing the embedding model or the chunk settings, every document must be
   [re-indexed](docs/GUIDE.md#10-re-index-without-downtime). A model change also needs an image
