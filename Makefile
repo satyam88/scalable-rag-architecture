@@ -24,7 +24,7 @@ reindex:
 	$(TOOLS) rag.admin switch rag_chunks_v2
 	@echo "v2 is live. rag-reindex must keep running: it keeps v2 fresh. See docs/LAB.md."
 test:        ; ruff check . && pytest -m "not integration"
-integration: ; pytest -m integration
+integration: ; pytest tests/test_integration.py
 k8s-check:
 	kubectl kustomize deploy/k8s | docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary -ignore-missing-schemas
 down:        ; docker compose down
