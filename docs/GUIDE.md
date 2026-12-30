@@ -1,4 +1,4 @@
-# Lab guide
+# Hands-on guide
 
 Ten exercises, about 60 to 90 minutes. Do 1 to 3 first; the others can be done in any order, but
 leave 10 for last.
@@ -173,7 +173,7 @@ make integration
 make clean
 ```
 
-This stops everything and **deletes all lab data**.
+This stops everything and **deletes all local data**.
 
 ## Troubleshooting
 

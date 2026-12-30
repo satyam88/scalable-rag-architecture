@@ -22,7 +22,7 @@ reindex:
 	docker compose run -d --no-deps --name rag-reindex -e COLLECTION=rag_chunks_v2 worker
 	$(TOOLS) rag.admin wait --collection rag_chunks_v2
 	$(TOOLS) rag.admin switch rag_chunks_v2
-	@echo "v2 is live. rag-reindex must keep running: it keeps v2 fresh. See docs/LAB.md."
+	@echo "v2 is live. rag-reindex must keep running: it keeps v2 fresh. See docs/GUIDE.md."
 test:        ; ruff check . && pytest -m "not integration"
 integration: ; pytest tests/test_integration.py
 k8s-check:

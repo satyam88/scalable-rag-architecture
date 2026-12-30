@@ -32,7 +32,7 @@ The vector is like an index card: you search the cards, then read the page the c
 
 ## 2. The parts
 
-| Diagram box | In this lab | At large scale | Code |
+| Diagram box | In this project | At large scale | Code |
 |---|---|---|---|
 | Source (DB / API) | Postgres | Your databases, wikis, file stores | `deploy/postgres/init.sql` |
 | CDC + queue | Debezium, Kafka (12 partitions) | 3+ brokers, more partitions | `rag/setup.py` |
@@ -59,7 +59,7 @@ nightly full scan.
 - **`REPLICA IDENTITY FULL` matters.** Without it, an update that changes only the permissions
   leaves a large body out of the event, and a placeholder would be indexed instead of the text.
 - **Permissions travel the same way.** Removing a role in Postgres removes access in search,
-  in about a second in the lab.
+  in about a second in this project.
 
 Kafka's default message limit is about 1 MB. For large files, put the file in object storage and
 send only its location.
@@ -136,7 +136,7 @@ Search compares vectors made separately. A cross-encoder reads question and pass
 which is more accurate but too slow for the whole corpus. So: search finds 30 candidates, the
 reranker picks 5.
 
-Results on 200 lab questions (`make eval`):
+Results on 200 generated questions (`make eval`):
 
 | Strategy | Recall@1 | Recall@5 | MRR@5 | Recall@5 on error codes |
 |---|---|---|---|---|
@@ -185,7 +185,7 @@ embedding model. `make cache-eval` measures this with deliberately tricky pairs:
 | 0.97 | 51% | 0% | 0% | **7%** |
 | **0.98 (default)** | 26% | 0% | 0% | 0% |
 
-Many examples use 0.90 to 0.95. In this test those values give wrong answers often. The lab
+Many examples use 0.90 to 0.95. In this test those values give wrong answers often. This project
 therefore uses 0.98 **and** requires the same names, codes and numbers in both questions. The
 price is fewer hits. Zero errors in this small test is not a guarantee: if a wrong answer is
 costly, use the exact cache only.
@@ -197,7 +197,7 @@ Every key contains the **tenant, roles, index epoch and pipeline fingerprint**:
 - Without roles, an admin's cached answer would leak to other staff.
 - Without the epoch, answers would outlive the document they came from.
 - Without the fingerprint, a new deployment would keep serving answers from the old code. This
-  happened while building the lab.
+  happened while building this project.
 
 The epoch clears a tenant's cache on every change to its documents. If documents change every few
 seconds, that leaves few hits; then store the source document ids with each answer and remove only
@@ -209,7 +209,7 @@ the affected entries.
 - The filter runs **inside** the vector search. Filtering afterwards can leave too few results, and
   one forgotten check becomes a leak.
 - Authentication comes **before** the cache.
-- The lab gives all tenants the same service names with different facts, so a leak shows up as a
+- The test data gives all tenants the same service names with different facts, so a leak shows up as a
   wrong answer. `make eval` fails if any result is outside the caller's access.
 
 Customers with strict isolation or very large data can get their own shard or collection.
@@ -241,7 +241,7 @@ This is an estimate for planning. Load 1% of your real data, measure, then extra
 | API returns 503 | Too many requests at once | More API replicas |
 | LLM cost is high | Tokens | Fewer or shorter passages, better cache hit rate |
 
-In the lab the reranker is the largest part of the latency. At 40 parallel clients one API instance
+In local tests the reranker is the largest part of the latency. At 40 parallel clients one API instance
 rejected 170 of 200 requests with a fast 503 and answered the other 30 in about a second. That is
 intentional: rejecting early is better than making everyone time out.
 
