@@ -3,6 +3,15 @@
 A retrieval-augmented generation (RAG) system designed for millions of documents, with a lab
 you can run on a laptop. Everything except the optional LLM runs locally, with no API key.
 
+![RAG architecture: a source database feeds Kafka through CDC, autoscaled workers write to the vector DB; a user request passes the API gateway, semantic cache, hybrid search, RRF, reranker and LLM, and returns an answer with citations](docs/images/architecture.png)
+
+> The lab follows this design with one difference: it does not set temperature 0.1, because
+> current Claude models reject that parameter. See
+> [LLM and citations](docs/ARCHITECTURE.md#llm-and-citations).
+
+<details>
+<summary>Text version of the diagram, with the tools used in the lab</summary>
+
 ```mermaid
 flowchart LR
   subgraph ingest [Ingestion, runs in the background]
@@ -20,6 +29,8 @@ flowchart LR
   C -.->|hit| U
   A --> U
 ```
+
+</details>
 
 - **[Architecture](docs/ARCHITECTURE.md)**: how each part works, why, and how to size it
 - **[Lab guide](docs/LAB.md)**: 10 hands-on exercises, including failure drills
